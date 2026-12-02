@@ -15,7 +15,7 @@ public class Init implements InitAPI {
 
   @Override
   public void init(Vertx vertx, Context context, Handler<AsyncResult<Boolean>> handler) {
-    // Only doing this to check that we can load yaz4j shared object
+    // Check that yaz4j can load the YAZ shared library.
     log.info("Loading yaz4j");
     Connection con = new Connection("localhost:9999", 0);
     con.close();

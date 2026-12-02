@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.yaz4j.Connection;
+import org.yaz4j.exception.Bib1Exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -145,10 +146,12 @@ public class RecordRetrieverTest {
       RecordRetriever.getRecordAsBytes(copyCatProfile, EXTERNAL_ID_INDEXDATA, "json");
     });
     assertThat(exception.getMessage())
-      .isEqualTo(
-          "Z39.50 error: server z3950.indexdata.com/marc returned diagnostic:"
-              + " Bib1Exception: Error Code = 114 (UnsupportedUseAttribute)."
-              + " Perhaps the copycat profile is incorrectly configured for this server");
+        .startsWith("Z39.50 error: server " + URL_INDEXDATA + " returned diagnostic: ")
+        .endsWith(". Perhaps the copycat profile is incorrectly configured for this server");
+    assertThat(exception.getCause()).isInstanceOf(Bib1Exception.class);
+    var diagnostic = (Bib1Exception) exception.getCause();
+    assertThat(diagnostic.getCode()).isEqualTo(114);
+    assertThat(diagnostic.getDiagnosticSet()).isEqualTo("Bib-1");
   }
 
   @Test

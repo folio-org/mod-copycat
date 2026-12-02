@@ -13,54 +13,41 @@ mike@indexdata.com
 
 ## Prerequisites
 
-You need
-[yaz4j](https://github.com/indexdata/yaz4j)
-and
-[YAZ](https://www.indexdata.com/yaz)
-before you can compile and install mod-copycat.
+You need a 64-bit JDK 25 and Maven to build mod-copycat. Maven downloads
+[yaz4j](https://github.com/indexdata/yaz4j) 2.0.0 from the configured Index Data
+Maven repository. No SWIG, native yaz4j build, or bundled shared object is needed.
 
-See GitHub actions workflow [build.yml](../.github/workflows/build.yml) for
+Tests and applications running outside Docker also need the 64-bit
+[YAZ](https://www.indexdata.com/yaz) runtime library. On Ubuntu:
+
+```sh
+sudo apt install libyaz5
+```
+
+If YAZ is installed outside the system library paths, set
+`-Djava.library.path=/path/to/yaz/lib` when running Java. The Docker image builds
+and includes YAZ 5.39.0 and its shared-library dependencies.
+
+See GitHub Actions workflow [build.yml](../.github/workflows/build.yml) for
 an automated example.
-
-Installing YAZ is easy on Ubuntu:
-
-	term1$ sudo apt install libyaz5
-
-yaz4j is distributed in https://maven.indexdata.com APT repo.
-If you are using Ubuntu, it is not necessary to compile and install yaz4j.
-
-Steps for install yaz4j (not necessary on Ubuntu amd64).
-In the directory next to mod-copycat checkout, install as follows:
-
-	term1$ sudo apt install yaz libyaz-dev swig
-	term1$ git clone https://github.com/indexdata/yaz4j.git
-	term1$ cd yaz4j
-	term1$ git checkout v1.6.0
-	term1$ mvn -B -Pbundle install
-
-This installs `yaz4j-1.6.0.jar` into the local Maven repository.
-
-Because `bundle` profile was specified, the jar file includes a shared object.
-If running on same platform, that's fine.
-If not, you'll have to ship a shared object separately and install it in the path.
-The shared object is installed in `target/native` in all cases (whether bundle is specified or not).
 
 ## To build
 
-Once the yaz4j library is available, mod-copycat itself can be built:
+In the mod-copycat checkout:
 
-	term1$ cd mod-copycat
-	term1$ mvn install
+```sh
+mvn install
+```
 
 ## Integration tests
 
 `mvn verify` runs `CopyCatIT` after building the fat jar. It builds the repository's
 Dockerfile and starts mod-copycat and PostgreSQL using Testcontainers. Docker must
 be available. The tests check health, tenant installation and upgrade, profile
-persistence, and native yaz4j connection handling without an external Z39.50 server.
+persistence, and YAZ connection handling without an external Z39.50 server.
 
 To run only the container integration tests (without the unit tests or a local
-YAZ/yaz4j native installation):
+YAZ runtime installation):
 
 ```sh
 mvn -DskipTests package
@@ -83,6 +70,11 @@ You must have PostgreSQL running. Set environment appropriately:
 With these set, you can run:
 
 	$ java -jar target/mod-copycat-fat.jar
+
+The fat JAR manifest enables native access for yaz4j when launched with
+`java -jar`. For launches using a classpath (including an IDE), add
+`--enable-native-access=ALL-UNNAMED` to the JVM options. Maven test JVMs are
+already configured with this option.
 
 ## To initialize
 
