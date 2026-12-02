@@ -26,7 +26,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Test the Dockerfile, shaded jar, PostgreSQL and native yaz4j library during mvn verify.
+ * Test the Dockerfile, shaded jar, PostgreSQL and YAZ shared library during mvn verify.
  */
 @Testcontainers
 class CopyCatIT {
