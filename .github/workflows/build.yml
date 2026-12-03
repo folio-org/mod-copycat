@@ -22,5 +22,5 @@ jobs:
         EOF
     - run: sudo mv indexdata.list /etc/apt/sources.list.d/indexdata.list
     - run: sudo apt-get update
-    - run: sudo apt-get install libyaz5
+    - run: sudo apt-get install libyaz5 yaz
     - run: mvn -B install

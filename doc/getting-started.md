@@ -21,8 +21,13 @@ Tests and applications running outside Docker also need the 64-bit
 [YAZ](https://www.indexdata.com/yaz) runtime library. On Ubuntu:
 
 ```sh
-sudo apt install libyaz5
+sudo apt install libyaz5 yaz
 ```
+
+The tests also require `yaz-ztest` on `PATH` (provided by the `yaz` package).
+They start it on free loopback ports and stop it when the test JVM exits.
+Z39.50 tests use its dummy records and do not contact external catalogs.
+A missing or failing test server fails the tests instead of skipping them.
 
 If YAZ is installed outside the system library paths, set
 `-Djava.library.path=/path/to/yaz/lib` when running Java. The Docker image builds
@@ -53,6 +58,12 @@ YAZ runtime installation):
 mvn -DskipTests package
 mvn -Dit.test=CopyCatIT failsafe:integration-test failsafe:verify
 ```
+
+The manual `misc/copycat-testing.sh` create/update commands also use `yaz-ztest`.
+Start it with `yaz-ztest -S tcp:127.0.0.1:9999` before running the script.
+Set `ZTEST_URL` if mod-copycat needs a different address to reach that server
+(for example, when the module runs in Docker). The script creates and removes
+its own test profile and requests one dummy record.
 
 Set `TESTCONTAINERS_POSTGRES_IMAGE` to override the default `postgres:16-alpine`.
 Use `mvn verify -DskipITs` to skip the container integration tests.

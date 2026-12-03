@@ -1,189 +1,162 @@
 package org.folio.copycat;
 
-import io.vertx.core.Future;
-import io.vertx.core.Vertx;
-import io.vertx.junit5.VertxExtension;
-import io.vertx.junit5.VertxTestContext;
 import org.folio.okapi.testing.UtilityClassTester;
 import org.folio.rest.jaxrs.model.CopyCatProfile;
 import org.folio.rest.jaxrs.model.TargetOptions;
-import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.yaz4j.Connection;
 import org.yaz4j.exception.Bib1Exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@ExtendWith(VertxExtension.class)
 public class RecordRetrieverTest {
-  private static final String HOST_INDEXDATA = "z3950.indexdata.com";
-  private static final String URL_INDEXDATA = "z3950.indexdata.com/marc";
-  private static final String URL_BAD_TARGET = "z3950.indexdata.com:211/marc";
-  private static final String URL_WORLDCAT = "zcat.oclc.org/OLUCWorldCat";
-  private static final String EXTERNAL_ID_WORLDCAT = "1188724030";
-  private static final String EXTERNAL_ID_INDEXDATA = "780306m19009999ohu";
+  private static final String URL_ZTEST = TestServer.zurl();
+  private static final String URL_BAD_TARGET = "127.0.0.1:" + TestServer.closedPort() + "/Default";
+  private static final String ONE_HIT = "1";
 
-  private static boolean zServerAvailable = false;
   @Test
   void constructor() {
     UtilityClassTester.assertUtilityClass(RecordRetriever.class);
   }
 
 
-  @BeforeAll
-  static void beforeAll(Vertx vertx, VertxTestContext context) {
-    Future<Void> f = vertx.createNetClient()
-        .connect(210, HOST_INDEXDATA)
-        .compose(x -> {
-          zServerAvailable = true;
-          return x.close();
-        }, e -> Future.succeededFuture());
-    f.onComplete(context.succeedingThenComplete());
-  }
-
   @Test
   void getJsonMarcOK() {
-    Assumptions.assumeTrue(zServerAvailable);
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier")
         .withTargetOptions(new TargetOptions()
             .withAdditionalProperty("preferredRecordSyntax", "usmarc"));
 
-    var rec = RecordRetriever.getRecordAsJsonObject(copyCatProfile, EXTERNAL_ID_INDEXDATA);
+    var rec = RecordRetriever.getRecordAsJsonObject(copyCatProfile, ONE_HIT);
     assertThat(rec.getJsonArray("fields").getJsonObject(3)
-        .getString("008")).startsWith(EXTERNAL_ID_INDEXDATA);
+        .getString("008")).startsWith("910710");
   }
 
   @Test
   void getJsonMarcOKMarcEncoding() {
-    Assumptions.assumeTrue(zServerAvailable);
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier")
         .withTargetOptions(new TargetOptions()
             .withAdditionalProperty("preferredRecordSyntax", "usmarc")
             .withAdditionalProperty(RecordRetriever.MARCENCODING_PROPERTY, "iso-8859-1"));
 
-    var rec = RecordRetriever.getRecordAsJsonObject(copyCatProfile, EXTERNAL_ID_INDEXDATA);
+    var rec = RecordRetriever.getRecordAsJsonObject(copyCatProfile, ONE_HIT);
     assertThat(rec.getJsonArray("fields").getJsonObject(3)
-        .getString("008")).startsWith(EXTERNAL_ID_INDEXDATA);
+        .getString("008")).startsWith("910710");
   }
 
   @Test
   void getJsonMarcMarcEncodingNumeric() {
-    Assumptions.assumeTrue(zServerAvailable);
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier")
         .withTargetOptions(new TargetOptions()
             .withAdditionalProperty(RecordRetriever.MARCENCODING_PROPERTY, 865));
 
-    var rec = RecordRetriever.getRecordAsJsonObject(copyCatProfile, EXTERNAL_ID_INDEXDATA);
+    var rec = RecordRetriever.getRecordAsJsonObject(copyCatProfile, ONE_HIT);
     assertThat(rec.getJsonArray("fields").getJsonObject(3)
-        .getString("008")).startsWith(EXTERNAL_ID_INDEXDATA);
+        .getString("008")).startsWith("910710");
   }
 
   @Test
   void getLineMarcOK() {
-    Assumptions.assumeTrue(zServerAvailable);
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier");
 
-    var rec = RecordRetriever.getRecordAsBytes(copyCatProfile, EXTERNAL_ID_INDEXDATA, "render");
+    var rec = RecordRetriever.getRecordAsBytes(copyCatProfile, ONE_HIT, "render");
     String line = new String(rec);
-    assertThat(line).contains("008 " + EXTERNAL_ID_INDEXDATA);
+    assertThat(line).contains("245 10 $a How to program a computer");
   }
 
   @Test
   void getSutrsOK() {
-    Assumptions.assumeTrue(zServerAvailable);
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier")
         .withTargetOptions(new TargetOptions()
             .withAdditionalProperty("preferredRecordSyntax", "sutrs")
             .withAdditionalProperty("timeout", 10));
 
-    var rec = RecordRetriever.getRecordAsBytes(copyCatProfile, EXTERNAL_ID_INDEXDATA, "render");
+    var rec = RecordRetriever.getRecordAsBytes(copyCatProfile, ONE_HIT, "render");
     String sutrs = new String(rec);
-    assertThat(sutrs).contains(EXTERNAL_ID_INDEXDATA);
+    assertThat(sutrs).isEqualTo("This is dummy SUTRS record number 1\n");
   }
 
   @Test
   void getBadOption() {
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier")
         .withTargetOptions(new TargetOptions()
             .withAdditionalProperty("structure", Boolean.TRUE));
 
     Exception exception = assertThrows(RecordRetrieverException.class, () -> {
-      RecordRetriever.getRecordAsBytes(copyCatProfile, EXTERNAL_ID_INDEXDATA, "render");
+      RecordRetriever.getRecordAsBytes(copyCatProfile, ONE_HIT, "render");
     });
     assertThat(exception.getMessage()).isEqualTo("Illegal options type for key structure: class java.lang.Boolean");
   }
 
   @Test
-  void getMarcBadUseAttribute() {
-    Assumptions.assumeTrue(zServerAvailable);
+  void getMarcUnknownDatabase() {
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-      .withName("index data")
-      .withUrl(URL_INDEXDATA)
-      .withExternalIdQueryMap("@attr 1=1211 $identifier");
+      .withName("yaz-ztest")
+      .withUrl(TestServer.hostPort() + "/unknown")
+      .withExternalIdQueryMap("$identifier");
 
     Exception exception = assertThrows(RecordRetrieverException.class, () -> {
-      RecordRetriever.getRecordAsBytes(copyCatProfile, EXTERNAL_ID_INDEXDATA, "json");
+      RecordRetriever.getRecordAsBytes(copyCatProfile, ONE_HIT, "json");
     });
     assertThat(exception.getMessage())
-        .startsWith("Z39.50 error: server " + URL_INDEXDATA + " returned diagnostic: ")
+        .startsWith("Z39.50 error: server " + copyCatProfile.getUrl() + " returned diagnostic: ")
         .endsWith(". Perhaps the copycat profile is incorrectly configured for this server");
     assertThat(exception.getCause()).isInstanceOf(Bib1Exception.class);
     var diagnostic = (Bib1Exception) exception.getCause();
-    assertThat(diagnostic.getCode()).isEqualTo(114);
+    assertThat(diagnostic.getCode()).isEqualTo(109);
     assertThat(diagnostic.getDiagnosticSet()).isEqualTo("Bib-1");
   }
 
   @Test
   void getMarcBadTarget() {
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
+        .withName("yaz-ztest")
         .withUrl(URL_BAD_TARGET)
         .withExternalIdQueryMap("$identifier")
         .withTargetOptions(new TargetOptions()
             .withAdditionalProperty("timeout", 1)); // low timeout so we it's not taking too long
 
     Exception exception = assertThrows(RecordRetrieverException.class, () -> {
-      RecordRetriever.getRecordAsBytes(copyCatProfile, EXTERNAL_ID_INDEXDATA, "json");
+      RecordRetriever.getRecordAsBytes(copyCatProfile, ONE_HIT, "json");
     });
     assertThat(exception.getMessage())
       .contains("Z39.50 error: ");
   }
 
   @Test
-  void getMarcBadCredentials() {
+  void getMarcInitRejected() {
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("OLUCWorldCat")
+        .withName("rejected init")
         .withAuthentication("foo bar")
-        .withUrl(URL_WORLDCAT)
+        .withUrl(TestServer.rejectedUrl())
         .withExternalIdQueryMap("@attr 1=1211 $identifier");
 
     Exception exception = assertThrows(RecordRetrieverException.class, () -> {
-      RecordRetriever.getRecordAsBytes(copyCatProfile, EXTERNAL_ID_WORLDCAT, "json");
+      RecordRetriever.getRecordAsBytes(copyCatProfile, ONE_HIT, "json");
     });
+    // yaz-ztest includes a Bib-1 diagnostic with its rejected init response.
     assertThat(exception.getMessage())
-              .isEqualTo("Z39.50 error: server " + URL_WORLDCAT + " rejected init."
-                + " This may be due to missing or incorrect authentication for the copycat profile");
+        .startsWith("Z39.50 error: server " + TestServer.rejectedUrl() + " returned diagnostic: ");
+    assertThat(exception.getCause()).isInstanceOf(Bib1Exception.class);
+    assertThat(((Bib1Exception) exception.getCause()).getCode()).isEqualTo(1);
   }
 
   static void testAuth(String auth, String user, String group, String password) {
