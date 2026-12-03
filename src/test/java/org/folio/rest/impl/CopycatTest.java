@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.apache.commons.collections4.map.CaseInsensitiveMap;
+import org.folio.copycat.TestServer;
 import org.folio.okapi.common.XOkapiHeaders;
 import org.folio.postgres.testing.PostgresTesterContainer;
 import org.folio.rest.jaxrs.model.CopyCatCollection;
@@ -25,7 +26,6 @@ import org.folio.rest.jaxrs.resource.Copycat;
 import org.folio.rest.persist.PgUtil;
 import org.folio.rest.persist.PostgresClient;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,26 +36,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CopycatTest {
   static final String tenant = "testlib";
 
-  private static final String HOST_INDEXDATA = "z3950.indexdata.com";
-  private static final String URL_INDEXDATA = "z3950.indexdata.com/marc";
-  private static final String EXTERNAL_ID_INDEXDATA = "780306m19009999ohu";
+  private static final String URL_ZTEST = TestServer.zurl();
+  private static final String ONE_HIT = "1";
   private static final int MOCK_PORT = 9231;
-  private static boolean zServerAvailable = false;
   private static ImporterMock mock;
 
 
   @BeforeAll
   static void beforeAll(Vertx vertx, VertxTestContext context) {
     PostgresClient.setPostgresTester(new PostgresTesterContainer());
-    Future<Void> f = vertx.createNetClient()
-        .connect(210, HOST_INDEXDATA)
-        .compose(x -> {
-          zServerAvailable = true;
-          return x.close();
-        }, e -> Future.succeededFuture());
-
     mock = new ImporterMock(vertx);
-    f.compose(x -> mock.start(MOCK_PORT))
+    mock.start(MOCK_PORT)
         .compose(x -> tenantInit(vertx))
         .onComplete(context.succeedingThenComplete());
   }
@@ -109,8 +100,8 @@ class CopycatTest {
     headers.put(XOkapiHeaders.TENANT, tenant);
 
     CopyCatProfile copycatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("@attr 1=12 $identifier");
     Context vertxContext = vertx.getOrCreateContext();
     api.postCopycatProfiles(copycatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
@@ -143,8 +134,8 @@ class CopycatTest {
     headers.put(XOkapiHeaders.TENANT, tenant);
 
     CopyCatProfile copycatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withCreateJobProfileId("createJobProfileId")
         .withUpdateJobProfileId("updateJobProfileId")
         .withExternalIdQueryMap("@attr 1=12 $identifier");
@@ -188,7 +179,7 @@ class CopycatTest {
     String profileId = UUID.randomUUID().toString();
     CopyCatImports copyCatImports = new CopyCatImports()
         .withProfileId(profileId)
-        .withExternalIdentifier(EXTERNAL_ID_INDEXDATA);
+        .withExternalIdentifier(ONE_HIT);
     api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
       assertThat(res.getStatus()).isEqualTo(400);
       Errors errors = (Errors) res.getEntity();
@@ -199,7 +190,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileOK(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -210,8 +200,8 @@ class CopycatTest {
     Context vertxContext = vertx.getOrCreateContext();
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier")
         .withCreateJobProfileId("defaultCreateJobProfileId");
     api.postCopycatProfiles(copyCatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
@@ -220,7 +210,7 @@ class CopycatTest {
       String targetProfileId = responseProfile.getId();
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA); // gets 1 record
+          .withExternalIdentifier(ONE_HIT); // gets 1 record
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(200);
         CopyCatImports importResposne = (CopyCatImports) res.getEntity();
@@ -235,7 +225,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileWithSelectedJobProfileFromCreateJobProfileIds(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -246,8 +235,8 @@ class CopycatTest {
     Context vertxContext = vertx.getOrCreateContext();
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier")
         .withAllowedCreateJobProfileIds(List.of("selectedCreateJobProfileId"))
         .withAllowedUpdateJobProfileIds(List.of("selectedUpdateJobProfileId"));
@@ -257,7 +246,7 @@ class CopycatTest {
       String targetProfileId = responseProfile.getId();
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA)
+          .withExternalIdentifier(ONE_HIT)
           .withSelectedJobProfileId("selectedCreateJobProfileId"); // gets 1 record
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(200);
@@ -273,7 +262,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileWithSelectedJobProfileFromUpdateJobProfileIds(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -287,8 +275,8 @@ class CopycatTest {
     mock.setSourceStorageResponse(obj.encode());
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier")
         .withInternalIdEmbedPath("999ff$i")
         .withAllowedCreateJobProfileIds(List.of("selectedCreateJobProfileId"))
@@ -300,7 +288,7 @@ class CopycatTest {
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
           .withInternalIdentifier("1234")
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA)
+          .withExternalIdentifier(ONE_HIT)
           .withSelectedJobProfileId("selectedUpdateJobProfileId"); // gets 1 record
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(200);
@@ -316,7 +304,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileWithInvalidSelectedJobProfile(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -327,8 +314,8 @@ class CopycatTest {
     Context vertxContext = vertx.getOrCreateContext();
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier")
         .withAllowedCreateJobProfileIds(List.of("selectedJobProfileId"));
     api.postCopycatProfiles(copyCatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
@@ -337,7 +324,7 @@ class CopycatTest {
       String targetProfileId = responseProfile.getId();
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA)
+          .withExternalIdentifier(ONE_HIT)
           .withSelectedJobProfileId("invalidJobProfileId"); // gets 1 record
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(400);
@@ -362,7 +349,7 @@ class CopycatTest {
     Context vertxContext = vertx.getOrCreateContext();
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
+        .withName("yaz-ztest")
         .withExternalIdQueryMap("$identifier");
     api.postCopycatProfiles(copyCatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
       assertThat(res1.getStatus()).isEqualTo(201);
@@ -370,7 +357,7 @@ class CopycatTest {
       String targetProfileId = responseProfile.getId();
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA);
+          .withExternalIdentifier(ONE_HIT);
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(400);
         Errors errors = (Errors) res.getEntity();
@@ -385,7 +372,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileMissingExternalIdQueryMap(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -396,15 +382,15 @@ class CopycatTest {
     Context vertxContext = vertx.getOrCreateContext();
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA);
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST);
     api.postCopycatProfiles(copyCatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
       assertThat(res1.getStatus()).isEqualTo(201);
       CopyCatProfile responseProfile = (CopyCatProfile) res1.getEntity();
       String targetProfileId = responseProfile.getId();
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA);
+          .withExternalIdentifier(ONE_HIT);
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(400);
         Errors errors = (Errors) res.getEntity();
@@ -419,7 +405,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileBadOkapiUrl(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -430,8 +415,8 @@ class CopycatTest {
     Context vertxContext = vertx.getOrCreateContext();
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier");
     api.postCopycatProfiles(copyCatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
       assertThat(res1.getStatus()).isEqualTo(201);
@@ -439,7 +424,7 @@ class CopycatTest {
       String targetProfileId = responseProfile.getId();
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA); // gets 1 record
+          .withExternalIdentifier(ONE_HIT); // gets 1 record
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(400);
         Errors errors = (Errors) res.getEntity();
@@ -453,7 +438,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileMissingUserId(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -462,8 +446,8 @@ class CopycatTest {
     Context vertxContext = vertx.getOrCreateContext();
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier");
     api.postCopycatProfiles(copyCatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
       assertThat(res1.getStatus()).isEqualTo(201);
@@ -471,7 +455,7 @@ class CopycatTest {
       String targetProfileId = responseProfile.getId();
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA); // gets 1 record
+          .withExternalIdentifier(ONE_HIT); // gets 1 record
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(400);
         Errors errors = (Errors) res.getEntity();
@@ -485,7 +469,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileMissingOkapiUrl(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -493,8 +476,8 @@ class CopycatTest {
     Context vertxContext = vertx.getOrCreateContext();
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier");
     api.postCopycatProfiles(copyCatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
       assertThat(res1.getStatus()).isEqualTo(201);
@@ -502,7 +485,7 @@ class CopycatTest {
       String targetProfileId = responseProfile.getId();
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA); // gets 1 record
+          .withExternalIdentifier(ONE_HIT); // gets 1 record
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(400);
         Errors errors = (Errors) res.getEntity();
@@ -516,7 +499,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileWithInternalIdentifier(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -530,8 +512,8 @@ class CopycatTest {
     mock.setSourceStorageResponse(obj.encode());
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier")
         .withInternalIdEmbedPath("999ff$i")
         .withUpdateJobProfileId("defaultUpdateJobProfileId");
@@ -542,7 +524,7 @@ class CopycatTest {
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
           .withInternalIdentifier("1234")
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA); // gets 1 record
+          .withExternalIdentifier(ONE_HIT); // gets 1 record
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(200);
         CopyCatImports importsResponse = (CopyCatImports) res.getEntity();
@@ -557,7 +539,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileWithoutInternalIdentifierPollFailure(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -570,8 +551,8 @@ class CopycatTest {
     mock.setSourceRecordStorageStatus(404);
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-      .withName("index data")
-      .withUrl(URL_INDEXDATA)
+      .withName("yaz-ztest")
+      .withUrl(URL_ZTEST)
       .withExternalIdQueryMap("$identifier")
       .withInternalIdEmbedPath("999ff$i");
     api.postCopycatProfiles(copyCatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
@@ -580,7 +561,7 @@ class CopycatTest {
       String targetProfileId = responseProfile.getId();
       CopyCatImports copyCatImports = new CopyCatImports()
         .withProfileId(targetProfileId)
-        .withExternalIdentifier(EXTERNAL_ID_INDEXDATA); // gets 1 record
+        .withExternalIdentifier(ONE_HIT); // gets 1 record
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(200);
         CopyCatImports importsResponse = (CopyCatImports) res.getEntity();
@@ -594,7 +575,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileMissingInternalIdEmbedPath(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -604,8 +584,8 @@ class CopycatTest {
     Context vertxContext = vertx.getOrCreateContext();
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier");
     api.postCopycatProfiles(copyCatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
       assertThat(res1.getStatus()).isEqualTo(201);
@@ -614,7 +594,7 @@ class CopycatTest {
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
           .withInternalIdentifier("1234")
-          .withExternalIdentifier(EXTERNAL_ID_INDEXDATA); // gets 1 record
+          .withExternalIdentifier(ONE_HIT); // gets 1 record
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(400);
         Errors errors = (Errors) res.getEntity();
@@ -628,7 +608,6 @@ class CopycatTest {
 
   @Test
   void testImportProfileZeroHits(Vertx vertx, VertxTestContext context) {
-    Assumptions.assumeTrue(zServerAvailable);
     Copycat api = new CopycatImpl();
 
     Map<String, String> headers = new CaseInsensitiveMap<>();
@@ -638,8 +617,8 @@ class CopycatTest {
     Context vertxContext = vertx.getOrCreateContext();
 
     CopyCatProfile copyCatProfile = new CopyCatProfile()
-        .withName("index data")
-        .withUrl(URL_INDEXDATA)
+        .withName("yaz-ztest")
+        .withUrl(URL_ZTEST)
         .withExternalIdQueryMap("$identifier");
     api.postCopycatProfiles(copyCatProfile, headers, context.succeeding(res1 -> context.verify(() -> {
       assertThat(res1.getStatus()).isEqualTo(201);
@@ -647,13 +626,13 @@ class CopycatTest {
       String targetProfileId = responseProfile.getId();
       CopyCatImports copyCatImports = new CopyCatImports()
           .withProfileId(targetProfileId)
-          .withExternalIdentifier("1234"); // gets 0 record(s)
+          .withExternalIdentifier("0"); // gets 0 record(s)
       api.postCopycatImports(copyCatImports, headers, context.succeeding(res -> context.verify(() -> {
         assertThat(res.getStatus()).isEqualTo(400);
         Errors errors = (Errors) res.getEntity();
         assertThat(errors.getErrors().size()).isEqualTo(1);
         assertThat(errors.getErrors().get(0).getMessage())
-          .isEqualTo("No record found when searching z3950.indexdata.com/marc for identifier 1234");
+          .isEqualTo("No record found when searching " + URL_ZTEST + " for identifier 0");
         api.deleteCopycatProfilesById(targetProfileId, headers, context.succeeding(res3 ->
             context.completeNow()
         ), vertxContext);
